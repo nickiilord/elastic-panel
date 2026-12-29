@@ -1,0 +1,10 @@
+.tools/
+target/
+dist/
+.demo-data/
+.real-data/
+.idea/
+*.iml
+.vscode/
+*.log
+.DS_Store
