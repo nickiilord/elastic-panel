@@ -3,6 +3,7 @@ package com.elasticpanel.ui.support;
 import com.elasticpanel.core.http.EsClient;
 import com.elasticpanel.core.model.DataSourceConfig;
 import com.elasticpanel.core.store.DataSourceStore;
+import com.elasticpanel.core.store.QueryHistoryStore;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
@@ -19,6 +20,7 @@ import java.util.function.Consumer;
 public final class AppContext {
 
     private final DataSourceStore store;
+    private final QueryHistoryStore historyStore;
     private final EsClient client = new EsClient();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final ObservableList<DataSourceConfig> dataSources = FXCollections.observableArrayList();
@@ -30,10 +32,15 @@ public final class AppContext {
 
     public AppContext(DataSourceStore store) {
         this.store = Objects.requireNonNull(store, "store");
+        this.historyStore = new QueryHistoryStore(store.dataDir());
     }
 
     public DataSourceStore store() {
         return store;
+    }
+
+    public QueryHistoryStore historyStore() {
+        return historyStore;
     }
 
     public EsClient client() {

@@ -1,6 +1,7 @@
 package com.elasticpanel;
 
 import com.elasticpanel.core.store.DataSourceStore;
+import com.elasticpanel.ui.dialog.AboutDialog;
 import com.elasticpanel.ui.support.Animations;
 import com.elasticpanel.ui.support.AppContext;
 import com.elasticpanel.ui.support.Icons;
@@ -160,9 +161,10 @@ public class App extends Application {
         sidebarDivider = new Region();
         sidebarDivider.getStyleClass().add("sidebar-divider");
         sidebarDivider.setMaxWidth(Double.MAX_VALUE);
-        sidebarFooter = new VBox(4,
-                UiNodes.label("v" + AppVersion.VERSION + " · 本地单机", "sidebar-footer-label"),
-                UiNodes.label("JDK 27 · JavaFX 27", "sidebar-footer-label"));
+        var versionButton = new Button("v" + AppVersion.VERSION);
+        versionButton.getStyleClass().add("sidebar-version-button");
+        versionButton.setOnAction(_ -> openAboutDialog());
+        sidebarFooter = new VBox(versionButton);
         sidebarFooter.getStyleClass().add("sidebar-footer");
         sidebar.getChildren().addAll(spacer, sidebarDivider, sidebarFooter);
         return sidebar;
@@ -179,6 +181,13 @@ public class App extends Application {
         button.setOnAction(_ -> showPage(page));
         navButtons.put(page, button);
         return button;
+    }
+
+    private void openAboutDialog() {
+        var dialog = new AboutDialog(sidebar.getScene() == null ? null : sidebar.getScene().getWindow(),
+                context, getHostServices());
+        Animations.animateDialog(dialog);
+        dialog.showAndWait();
     }
 
     /**

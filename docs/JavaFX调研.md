@@ -377,7 +377,7 @@ Elasticsearch 开发环境经常使用自签证书。直接关闭 TLS 证书校�
 
 - 使用项目内 Temurin JDK 27.0.1.1+4 与 Maven 3.9.16 执行 `mvn -B -ntp javafx:run`，最小 JavaFX 窗口成功启动，窗口标题为 `elastic-panel`。
 - 完整应用通过 module path 加载 JavaFX 27.0.1.1、classpath 加载 Jackson 3.3.1 与 H2 2.6.260 启动，连接本地模拟 Elasticsearch 服务后验证了：数据源测试连接、索引列表加载、逐行 JSON 展示、展开格式化 JSON、关键词筛选、字段条件筛选、分页、复制 JSON、查询控制台自动拼接 URL、发送 match_all 查询、非法 JSON 内联校验。
-- `mvn -B -ntp test` 运行 141 个测试，全部通过（`Tests run: 141, Failures: 0, Errors: 0, Skipped: 0`）。
+- `mvn -B -ntp test` 运行 164 个测试，全部通过（`Tests run: 164, Failures: 0, Errors: 0, Skipped: 0`）。
 - Jackson 已升级到 3.3.1（`tools.jackson.core:jackson-databind`），核心代码与测试不再引用 `com.fasterxml.jackson.databind` 或 `com.fasterxml.jackson.core`；`JsonUtil` 使用 `MAPPER.writer().with(new DefaultPrettyPrinter(...))` 固定两空格缩进与 LF 换行。
 - 数据源存储使用 H2 文件数据库 `elastic-panel.mv.db`，敏感字段使用 AES-256-GCM 加密；密钥文件为同目录的 `secret.key`，安全边界见 [核心 API](核心API.md)。
 - 界面字体改为随应用打包的 HarmonyOS Sans SC（Regular、Medium、Semibold、Bold），由 `UiNodes.loadFonts()` 加载；代码与 JSON 区域保留 Cascadia Code/Consolas 等宽字体。

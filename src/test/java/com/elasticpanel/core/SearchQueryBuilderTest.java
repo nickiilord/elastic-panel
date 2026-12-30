@@ -4,6 +4,7 @@ import com.elasticpanel.core.json.JsonUtil;
 import com.elasticpanel.core.model.FilterOperator;
 import com.elasticpanel.core.model.SearchFilter;
 import com.elasticpanel.core.model.SearchRequest;
+import com.elasticpanel.core.model.TimeRange;
 import com.elasticpanel.core.query.SearchQueryBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -206,6 +207,65 @@ class SearchQueryBuilderTest {
         assertEquals("关键词 \"引号\" \\ 斜杠",
                 JsonUtil.parse(json).get("query").get("bool").get("must").get(0)
                         .get("simple_query_string").get("query").asString());
+    }
+
+    @Test
+    void buildQuery_sortAscendingAndDescending() {
+        SearchRequest asc = new SearchRequest("logs", null, List.of(), 0, 10,
+                "@timestamp", false, null, TimeRange.ALL);
+        assertEquals("[{\"@timestamp\":{\"order\":\"asc\"}}]",
+                JsonUtil.compact(SearchQueryBuilder.buildQuery(asc).get("sort")));
+
+        SearchRequest desc = new SearchRequest("logs", null, List.of(), 0, 10,
+                "startTime", true, null, TimeRange.ALL);
+        assertEquals("[{\"startTime\":{\"order\":\"desc\"}}]",
+                JsonUtil.compact(SearchQueryBuilder.buildQuery(desc).get("sort")));
+    }
+
+    @Test
+    void buildQuery_blankSortFieldDoesNotAddSort() {
+        SearchRequest request = new SearchRequest("logs", null, List.of(), 0, 10,
+                "   ", true, null, TimeRange.ALL);
+        assertFalse(SearchQueryBuilder.buildQuery(request).has("sort"));
+    }
+
+    @Test
+    void buildQuery_timeRangeOnlyUsesBoolRangeFilter() {
+        SearchRequest request = new SearchRequest("logs", null, List.of(), 0, 10,
+                null, false, "@timestamp", TimeRange.LAST_24_HOURS);
+        ObjectNode root = SearchQueryBuilder.buildQuery(request);
+        JsonNode bool = root.get("query").get("bool");
+        assertFalse(bool.has("must"));
+        assertEquals("[{\"range\":{\"@timestamp\":{\"gte\":\"now-24h\",\"lte\":\"now\"}}}]",
+                JsonUtil.compact(bool.get("filter")));
+    }
+
+    @Test
+    void buildQuery_timeRangeCombinesWithKeywordAndFilters() {
+        SearchRequest request = new SearchRequest("logs", "error", List.of(
+                new SearchFilter("level", FilterOperator.TERM, "ERROR")), 0, 10,
+                "@timestamp", true, "@timestamp", TimeRange.LAST_15_MINUTES);
+        ObjectNode root = SearchQueryBuilder.buildQuery(request);
+        JsonNode bool = root.get("query").get("bool");
+        assertEquals(1, bool.get("must").size());
+        assertEquals(2, bool.get("filter").size());
+        assertEquals("{\"term\":{\"level\":{\"value\":\"ERROR\"}}}", JsonUtil.compact(bool.get("filter").get(0)));
+        assertEquals("{\"range\":{\"@timestamp\":{\"gte\":\"now-15m\",\"lte\":\"now\"}}}",
+                JsonUtil.compact(bool.get("filter").get(1)));
+        assertEquals("[{\"@timestamp\":{\"order\":\"desc\"}}]", JsonUtil.compact(root.get("sort")));
+    }
+
+    @Test
+    void buildQuery_allTimeRangeDoesNotAddRangeFilter() {
+        SearchRequest request = new SearchRequest("logs", null, List.of(), 0, 10,
+                null, false, "@timestamp", TimeRange.ALL);
+        assertEquals("{\"match_all\":{}}", JsonUtil.compact(SearchQueryBuilder.buildQuery(request).get("query")));
+    }
+
+    @Test
+    void searchRequest_rejectsActiveTimeRangeWithoutTimeField() {
+        assertThrows(IllegalArgumentException.class, () -> new SearchRequest("logs", null, List.of(), 0, 10,
+                null, false, "  ", TimeRange.LAST_HOUR));
     }
 
     private static JsonNode singleFilter(SearchFilter filter) {

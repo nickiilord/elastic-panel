@@ -11,7 +11,11 @@
 - **筛选工具**：支持全字段关键词搜索，以及字段条件（等于 term、包含 match、前缀 prefix、通配符 wildcard、存在 exists）；条件以标签展示，可单独移除或一键清除。
 - **分页**：支持每页 20、50、100 条，上一页、下一页和页码切换；超过 10,000 条时提示最多浏览前 10,000 条。
 - **查询控制台**：用户只编写查询 JSON；URL 由选定的数据源、索引和端点自动拼接，只读展示，不允许手动输入。支持 `_search`、`_count`、`_mapping`、`_settings`、`_stats`、`_validate/query`、`_analyze`、`_field_caps` 八个只读端点。
-- **查询辅助**：内置 match_all、全文检索、范围查询、聚合统计模板；支持 JSON 格式化、Ctrl/⌘ + Enter 发送、JSON 语法校验、响应格式化/纯文本/原始视图切换和复制响应。
+- **查询辅助**：内置 match_all、全文检索、范围查询、聚合统计模板；支持 JSON 格式化、Ctrl/⌘ + Enter 发送、JSON 语法校验、响应格式化/纯文本/原始视图切换和复制响应；编辑器右上角实时显示当前行数与 JSON 校验状态，GET 端点显示“GET 端点 · 无需请求体”。
+- **查询历史与收藏**：每次查询完成后自动记录最近 50 条历史，支持按关键词过滤、一键回填、命名收藏、重命名、删除单条和清空历史；历史与收藏保存在本地 H2 数据库。
+- **索引浏览增强**：支持按字段升序/降序排序、最近 15 分钟/1 小时/24 小时/7 天时间范围快捷筛选（自动识别 Mapping 中的 `date` 字段并优先预选 `@timestamp`），以及“文档 / Mapping”切换直接查看已拉取的 Mapping JSON；支持导出当前页文档为 UTF-8 JSON 文件。
+- **页内查找与导出**：查询响应区支持 Ctrl+F 查找条，不区分大小写，Enter / Shift+Enter 连续跳转并显示“第 n / m 处”，Esc 关闭；索引当前页文档与查询响应均可导出为 UTF-8 JSON 文件。
+- **全局体验**：侧边栏可折叠；索引浏览与查询控制台使用可拖拽 `SplitPane`；支持 `Ctrl+1/2/3` 切换页面、`Ctrl+K` 聚焦当前页搜索或输入区；侧边栏版本号打开“关于”弹窗，展示版本、运行环境与隐私承诺。默认零外网请求，仅在主动连接集群或手动检查更新时发起网络通信；检查更新仅在用户主动点击时请求 Release 元数据，不自动下载或静默安装。
 - **本地存储**：数据源配置保存在嵌入式 H2 数据库；密码、Token、API Key 使用 AES-256-GCM 加密后写入数据库。
 - **界面字体与动画**：随应用打包 HarmonyOS Sans SC 字体，接近苹方的现代中文无衬线观感；页面切换、展开 JSON、响应出现、对话框和提示带有轻量过渡动画。
 
@@ -63,9 +67,9 @@ HTML 原型使用 CSS `transition` 与 `@keyframes` 实现按钮、卡片、弹�
 
 - **侧边栏可折叠**：左侧导航栏顶部提供收起/展开按钮，收起后宽度约 64px，只保留图标，为索引浏览和查询控制台释放横向空间。
 - **可拖拽分栏**：索引浏览页的“索引列表 | 文档表”和查询控制台的“请求区 | 响应区”使用 `SplitPane`，可以拖动中间分隔条调整左右宽度。
-- **索引浏览页**：页面标题与数据源选择器合并为紧凑顶部栏；筛选区拆分为“全文搜索”和“字段条件”两行；分页条移到表格底部；展开某一行时只切换当前行的详情节点，不再重建整张表；双击行空白区域也可以展开/收起；详情区提供“纯文本”切换，方便选择并复制局部字段内容。
-- **查询控制台**：数据源、索引、端点改为等宽三列；左右代码区统一为深色高对比风格；行号右对齐并带 1px 分隔线，随编辑器滚动同步；模板栏移除重复的“清空”按钮，`match_all` 下划线正常显示；切换到 `_mapping`、`_settings`、`_stats`、`_field_caps` 等 GET 端点时自动禁用 JSON 编辑器并提示“当前为 GET 端点，无需请求体”；响应区提供“格式化 / 纯文本 / 原始”三个标签页，其中纯文本视图可选择并复制局部内容。
-- **数据源页**：顶部统计改为轻量胶囊；增加数据源搜索框；卡片操作区统一右对齐，并增加直达“查询控制台”的入口；点击卡片空白区域可以切换当前选中的数据源。
+- **索引浏览页**：页面标题与数据源选择器合并为紧凑顶部栏；筛选卡片内集成全文搜索、字段条件、字段排序与时间范围快捷筛选，自动识别 Mapping 中的 `date` 字段；分页条移到表格底部；展开某一行时只切换当前行的详情节点，不再重建整张表；双击行空白区域也可以展开/收起；详情区提供“纯文本”切换；提供“文档 / Mapping”Tab 与当前页 JSON 导出。
+- **查询控制台**：数据源、索引、端点改为等宽三列；左右代码区统一为深色高对比风格；行号右对齐并带 1px 分隔线，随编辑器滚动同步；模板栏移除重复的“清空”按钮，`match_all` 下划线正常显示；切换到 `_mapping`、`_settings`、`_stats`、`_field_caps` 等 GET 端点时自动禁用 JSON 编辑器并显示“GET 端点 · 无需请求体”；响应区提供“格式化 / 纯文本 / 原始”三个标签页，支持 Ctrl+F 不区分大小写查找、进度显示和 JSON 导出；顶部提供“收藏当前”与“历史 / 收藏”入口。
+- **数据源页**：顶部统计改为轻量胶囊，冷启动仅显示“数据源”，至少存在一条已测试状态后才显示“在线 / 离线”；增加数据源搜索框；卡片操作区统一右对齐，并增加直达“查询控制台”的入口；点击卡片空白区域可以切换当前选中的数据源。
 - **数据源弹窗**：自定义请求头、TLS 校验和超时收纳到默认折叠的“高级选项”中；密码、Token、API Key 输入框增加显示/隐藏切换按钮；错误提示和测试结果样式统一由 CSS 管理。
 - **JSON 格式化**：`JsonUtil.pretty` 输出标准的 `"key": value` 形式，冒号前不再保留空格。
 - **快捷键**：`Ctrl+1` 数据源、`Ctrl+2` 索引浏览、`Ctrl+3` 查询控制台、`Ctrl+K` 聚焦当前页面的搜索框或主要输入区。
@@ -280,7 +284,7 @@ $env:JAVA_HOME = 'E:\vibe-coding\elastic-panel\.tools\jdk\jdk-27.0.1.1+4'
 
 ### 单元测试
 
-核心后端测试使用 JDK 自带的 `com.sun.net.httpserver.HttpServer` 模拟 Elasticsearch，不依赖真实集群。测试覆盖 URL 拼接、查询 DSL 构造、JSON 工具、HTTP 客户端、数据源存储加密与 H2 持久化。当前共 141 个测试，全部通过（`Tests run: 141, Failures: 0, Errors: 0, Skipped: 0`）。
+核心后端测试使用 JDK 自带的 `com.sun.net.httpserver.HttpServer` 模拟 Elasticsearch，不依赖真实集群。测试覆盖 URL 拼接、查询 DSL 构造、JSON 工具、HTTP 客户端、数据源存储加密、查询历史与收藏、更新检查与 H2 持久化。当前共 164 个测试，全部通过（`Tests run: 164, Failures: 0, Errors: 0, Skipped: 0`）。
 
 ### 真实 Elasticsearch 联调
 
@@ -305,8 +309,8 @@ powershell -ExecutionPolicy Bypass -File scripts\run-real.ps1
 
 - `ui/view`：`DataSourceView`、`IndexView`、`QueryView` 三个页面，以及连接状态模型 `ConnectionState`。
 - `ui/dialog`：`DataSourceDialog` 与表单校验结果 `ValidationResult`。
-- `ui/component`：`JsonViewer`、`FilterBar`、`DocumentRow`、`Toast` 四个可复用组件。
-- `ui/support`：`AppContext`、`Page`、`LatestTask`、`UiNodes`、`Icons`、`Animations`、`Formatters`、`JsonHighlighter`。
+- `ui/component`：`JsonViewer`、`FilterBar`、`DocumentRow`、`Toast`、`ResponseFindBar` 五个可复用组件。
+- `ui/support`：`AppContext`、`Page`、`LatestTask`、`UiNodes`、`Icons`、`Animations`、`Formatters`、`JsonHighlighter`、`JsonExporter`。
 
 重构中使用的现代 Java 语法与工程约定：
 
@@ -335,13 +339,19 @@ elastic-panel/
 ├─ src/main/java/com/elasticpanel/
 │  ├─ App.java / Launcher.java     应用入口与主窗口
 │  ├─ AppVersion.java              从 version.properties 读取版本号
-│  ├─ core/                        模型、JSON、HTTP、查询构造、H2 存储
+│  ├─ core/
+│  │  ├─ model/                    数据源、搜索、查询历史与收藏模型
+│  │  ├─ http/                     EsClient、EsUrls
+│  │  ├─ json/                     JsonUtil
+│  │  ├─ query/                    SearchQueryBuilder
+│  │  ├─ store/                    DataSourceStore、QueryHistoryStore
+│  │  ├─ update/                   UpdateChecker
 │  │  └─ util/ByteSizes.java       字节数格式化
 │  └─ ui/
 │     ├─ view/                     DataSourceView、IndexView、QueryView、ConnectionState
-│     ├─ dialog/                   DataSourceDialog、ValidationResult
-│     ├─ component/                JsonViewer、FilterBar、DocumentRow、Toast
-│     └─ support/                  AppContext、Page、LatestTask、UiNodes、Icons、Animations、Formatters、JsonHighlighter
+│     ├─ dialog/                   DataSourceDialog、QueryLibraryDialog、AboutDialog、ValidationResult
+│     ├─ component/                JsonViewer、FilterBar、DocumentRow、Toast、ResponseFindBar
+│     └─ support/                  AppContext、Page、LatestTask、UiNodes、Icons、Animations、Formatters、JsonHighlighter、JsonExporter
 ├─ src/main/resources/             样式表、version.properties 与 HarmonyOS Sans SC 字体
 └─ src/test/java/                  单元测试
 ```
@@ -354,7 +364,7 @@ elastic-panel/
 
 ## 已知限制
 
-- 查询控制台只提供只读端点，不包含写入、删除、索引管理、ILM、模板向导、导出、集群诊断、SQL 编辑器、AI 助手等功能。
+- 查询控制台只提供只读端点，不包含写入、删除、索引管理、ILM、模板向导、集群诊断、SQL 编辑器、AI 助手等功能。
 - 数据浏览最多展示前 10,000 条，不支持游标分页或全量导出。
 - 数据浏览的筛选条件之间是 AND 关系；关键词使用 `simple_query_string` 搜索全部字段，可能受字段类型和分词方式影响。
 - 忽略 TLS 校验会跳过证书与主机名校验，只适合测试环境。

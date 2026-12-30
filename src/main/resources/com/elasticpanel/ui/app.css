@@ -1379,3 +1379,157 @@
     -fx-font-size: 14px;
     -fx-cursor: hand;
 }
+
+/* ---------- 侧边栏版本入口 ---------- */
+.sidebar-version-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -ep-sidebar-text;
+    -fx-alignment: center-left;
+    -fx-cursor: hand;
+}
+
+.sidebar-version-button:hover {
+    -fx-text-fill: #E2E8F0;
+}
+
+/* ---------- 查询编辑器状态与查找条 ---------- */
+.editor-status {
+    -fx-font-size: 12px;
+    -fx-text-fill: -ep-muted;
+}
+
+.editor-status-error {
+    -fx-text-fill: -ep-danger;
+}
+
+.find-bar {
+    -fx-background-color: #F8FAFC;
+    -fx-background-radius: 8;
+    -fx-border-color: -ep-border;
+    -fx-border-radius: 8;
+    -fx-padding: 6 8 6 8;
+    -fx-alignment: center-left;
+}
+
+.find-status {
+    -fx-font-size: 12px;
+    -fx-text-fill: -ep-muted;
+}
+
+/* ---------- 查询历史与收藏 ---------- */
+.query-library-root {
+    -fx-padding: 16 18 16 18;
+    -fx-spacing: 12;
+    -fx-background-color: -ep-surface;
+}
+
+.query-library-scroll {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.query-library-message {
+    -fx-font-size: 12px;
+    -fx-text-fill: -ep-primary;
+}
+
+.query-library-item {
+    -fx-background-color: #F8FAFC;
+    -fx-background-radius: 10;
+    -fx-border-color: -ep-border;
+    -fx-border-radius: 10;
+    -fx-padding: 10 12 10 12;
+    -fx-spacing: 6;
+}
+
+.query-library-title {
+    -fx-font-size: 13.5px;
+    -fx-font-weight: 600;
+    -fx-text-fill: -ep-text;
+}
+
+.query-library-meta {
+    -fx-font-size: 12px;
+    -fx-text-fill: -ep-muted;
+}
+
+.query-library-body {
+    -fx-font-family: "Cascadia Code", "Consolas", monospace;
+    -fx-font-size: 12px;
+    -fx-text-fill: #334155;
+}
+
+/* ---------- 索引 Mapping 视图 ---------- */
+.mapping-area {
+    -fx-background-color: transparent;
+}
+
+.mapping-scroll {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.mapping-area .json-detail {
+    -fx-padding: 14;
+}
+
+/* ---------- 关于弹窗 ---------- */
+.about-root {
+    -fx-padding: 18 20 18 20;
+    -fx-spacing: 14;
+    -fx-background-color: -ep-surface;
+}
+
+.about-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ep-text;
+}
+
+.about-subtitle {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -ep-muted;
+}
+
+.about-version {
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-text-fill: -ep-primary;
+}
+
+.about-runtime {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -ep-muted;
+}
+
+.about-description {
+    -fx-font-size: 13px;
+    -fx-text-fill: #334155;
+}
+
+.about-privacy {
+    -fx-background-color: #F0FDF4;
+    -fx-background-radius: 8;
+    -fx-border-color: #BBF7D0;
+    -fx-border-radius: 8;
+    -fx-padding: 8 10 8 10;
+    -fx-font-size: 12.5px;
+    -fx-text-fill: #166534;
+}
+
+.about-update-box {
+    -fx-background-color: #F8FAFC;
+    -fx-background-radius: 10;
+    -fx-border-color: -ep-border;
+    -fx-border-radius: 10;
+    -fx-padding: 12;
+    -fx-spacing: 8;
+}
+
+.about-update-status {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -ep-muted;
+}

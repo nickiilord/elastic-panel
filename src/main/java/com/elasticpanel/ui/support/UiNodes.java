@@ -13,6 +13,7 @@ import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -279,5 +280,19 @@ public final class UiNodes {
         alert.setContentText(message);
         alert.getButtonTypes().setAll(new ButtonType("知道了", ButtonBar.ButtonData.OK_DONE));
         alert.showAndWait();
+    }
+
+    /**
+     * 统一的单行文本输入弹窗，用于收藏命名等轻量输入。
+     */
+    public static Optional<String> promptText(Window owner, String title, String header, String initial) {
+        var dialog = new TextInputDialog(initial);
+        styleDialog(dialog, owner, title);
+        Animations.animateDialog(dialog);
+        dialog.setHeaderText(header);
+        dialog.setContentText("名称");
+        dialog.getEditor().getStyleClass().add("input");
+        dialog.getEditor().setPrefWidth(320);
+        return dialog.showAndWait();
     }
 }

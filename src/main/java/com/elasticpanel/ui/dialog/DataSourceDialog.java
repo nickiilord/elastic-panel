@@ -4,7 +4,6 @@ import com.elasticpanel.core.http.EsUrls;
 import com.elasticpanel.core.model.AuthType;
 import com.elasticpanel.core.model.ConnectionTestResult;
 import com.elasticpanel.core.model.DataSourceConfig;
-import com.elasticpanel.ui.component.Toast;
 import com.elasticpanel.ui.support.AppContext;
 import com.elasticpanel.ui.support.Formatters;
 import com.elasticpanel.ui.support.Icons;
@@ -61,7 +60,7 @@ public final class DataSourceDialog extends Dialog<DataSourceConfig> {
     private final PasswordField tokenField = secretField("Bearer Token");
     private final PasswordField apiKeyField = secretField("API Key（id:key 或已编码值）");
     private final TextArea headersArea = new TextArea();
-    private final CheckBox ignoreTlsCheck = new CheckBox("忽略 TLS 证书校验（仅用于自签名证书的测试环境）");
+    private final CheckBox ignoreTlsCheck = new CheckBox("忽略 TLS 证书校验");
     private final TextField timeoutField = UiNodes.input("15");
 
     private final VBox basicFields = new VBox(10);
@@ -579,12 +578,10 @@ public final class DataSourceDialog extends Dialog<DataSourceConfig> {
                     + " · " + Formatters.formatDuration(result.durationMs());
             setTestResultState("success");
             showTestResult(detail);
-            Toast.show(window(), "连接成功 · " + Formatters.text(result.clusterName()) + " " + Formatters.text(result.version()));
         } else {
             String detailText = Formatters.failureDetail(result.message());
             setTestResultState("error");
             showTestResult("连接失败：" + Formatters.truncate(detailText, 200));
-            Toast.show(window(), "连接失败：" + Formatters.truncate(detailText, 80));
         }
     }
 
@@ -613,7 +610,4 @@ public final class DataSourceDialog extends Dialog<DataSourceConfig> {
         UiNodes.setVisibleManaged(formError, false);
     }
 
-    private Window window() {
-        return getDialogPane().getScene() == null ? null : getDialogPane().getScene().getWindow();
-    }
 }

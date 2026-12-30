@@ -27,12 +27,14 @@ public final class SearchQueryBuilder {
     }
 
     /**
-     * 生成完整的请求体节点，包含 from、size、track_total_hits 和 query。
+     * 生成完整的请求体节点，包含 from、size、track_total_hits、可选 sort 和 query。
      *
      * <ul>
      *   <li>from = page * pageSize，size = pageSize，track_total_hits = true；</li>
      *   <li>关键词非空白时，bool.must 中加入 simple_query_string，搜索所有字段（fields 为 ["*"]）；</li>
      *   <li>每个过滤条件写入 bool.filter，字段名作为 JSON 键原样使用；</li>
+     *   <li>时间范围启用时，在 bool.filter 末尾追加 range 条件；</li>
+     *   <li>排序字段非空时，在根节点写入 sort 数组；</li>
      *   <li>没有关键词和过滤条件时使用 match_all。</li>
      * </ul>
      */
@@ -44,11 +46,17 @@ public final class SearchQueryBuilder {
         root.put("from", (long) request.page() * request.pageSize());
         root.put("size", request.pageSize());
         root.put("track_total_hits", true);
+        if (request.sortField() != null) {
+            root.putArray("sort").addObject()
+                    .putObject(request.sortField())
+                    .put("order", request.sortDesc() ? "desc" : "asc");
+        }
 
         String keyword = request.keyword();
         boolean hasKeyword = keyword != null && !keyword.isBlank();
+        boolean hasTimeRange = request.timeRange() != null && request.timeRange().isActive();
 
-        if (!hasKeyword && request.filters().isEmpty()) {
+        if (!hasKeyword && request.filters().isEmpty() && !hasTimeRange) {
             root.putObject("query").putObject("match_all");
             return root;
         }
@@ -62,10 +70,15 @@ public final class SearchQueryBuilder {
             simpleQueryString.put("default_operator", "and");
             simpleQueryString.put("lenient", true);
         }
-        if (!request.filters().isEmpty()) {
+        if (!request.filters().isEmpty() || hasTimeRange) {
             ArrayNode filterArray = bool.putArray("filter");
             for (SearchFilter filter : request.filters()) {
                 addFilter(filterArray, filter);
+            }
+            if (hasTimeRange) {
+                ObjectNode range = filterArray.addObject().putObject("range").putObject(request.timeField());
+                range.put("gte", request.timeRange().getGte());
+                range.put("lte", "now");
             }
         }
         return root;

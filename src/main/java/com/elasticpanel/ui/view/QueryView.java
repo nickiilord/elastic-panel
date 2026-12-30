@@ -4,14 +4,18 @@ import com.elasticpanel.core.http.EsUrls;
 import com.elasticpanel.core.json.JsonUtil;
 import com.elasticpanel.core.model.DataSourceConfig;
 import com.elasticpanel.core.model.IndexInfo;
+import com.elasticpanel.core.model.QueryDraft;
 import com.elasticpanel.core.model.QueryEndpoint;
 import com.elasticpanel.core.model.QueryResponse;
+import com.elasticpanel.ui.component.ResponseFindBar;
 import com.elasticpanel.ui.component.Toast;
+import com.elasticpanel.ui.dialog.QueryLibraryDialog;
 import com.elasticpanel.ui.support.Animations;
 import com.elasticpanel.ui.support.AppContext;
 import com.elasticpanel.ui.support.Formatters;
 import com.elasticpanel.ui.support.Icons;
 import com.elasticpanel.ui.support.JsonHighlighter;
+import com.elasticpanel.ui.support.JsonExporter;
 import com.elasticpanel.ui.support.LatestTask;
 import com.elasticpanel.ui.support.UiNodes;
 import javafx.collections.FXCollections;
@@ -42,12 +46,14 @@ import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
 import javafx.scene.text.TextFlow;
+import javafx.stage.Window;
 import javafx.util.StringConverter;
 import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.time.Instant;
 
 /**
  * 查询控制台：用户只编写查询 JSON，URL 由数据源、索引和端点自动拼接。
@@ -131,6 +137,7 @@ public final class QueryView extends BorderPane {
     private final TextArea editor = new TextArea();
     private final Label lineNumbers = new Label();
     private final HBox editorWrap = new HBox();
+    private final Label editorStatus = UiNodes.label("", "muted", "editor-status");
     private final Label inlineError = UiNodes.label("", "inline-error");
     private final Button formatButton = UiNodes.button("格式化", "braces", "btn-sm");
     private final Button clearButton = UiNodes.button("清空", "trash", "btn-sm", "btn-ghost");
@@ -139,6 +146,7 @@ public final class QueryView extends BorderPane {
     private final Label statusBadge = UiNodes.label("", "badge");
     private final Label responseMeta = UiNodes.label("", "muted");
     private final Button copyResponseButton = UiNodes.button("复制响应", "copy", "btn-sm");
+    private final Button exportResponseButton = UiNodes.button("导出 JSON", "download", "btn-sm");
     private final Button formattedTab = new Button("格式化");
     private final Button plainTab = new Button("纯文本");
     private final Button rawTab = new Button("原始");
@@ -148,10 +156,12 @@ public final class QueryView extends BorderPane {
     private final VBox emptyBox = new VBox();
     private final VBox loadingOverlay = new VBox();
     private final StackPane responseBodyArea = new StackPane();
+    private final ResponseFindBar findBar;
 
     private QueryResponse currentResponse;
     private String currentUrl;
     private boolean hasResponseContent;
+    private ResponseTab activeResponseTab = ResponseTab.FORMATTED;
     private boolean updatingDataSourceCombo;
     private boolean updatingIndexCombo;
     private String loadedDsId;
@@ -160,8 +170,20 @@ public final class QueryView extends BorderPane {
         this.context = context;
         this.indicesTask = new LatestTask(context.executor());
         this.queryTask = new LatestTask(context.executor());
+        this.findBar = new ResponseFindBar(this::findTargetArea);
         getStyleClass().add("page");
         buildLayout();
+        addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.F && (event.isControlDown() || event.isMetaDown())) {
+                if (hasResponseContent) {
+                    findBar.open();
+                    event.consume();
+                }
+            } else if (event.getCode() == KeyCode.ESCAPE && findBar.isOpen()) {
+                findBar.close();
+                event.consume();
+            }
+        });
         refresh();
     }
 
@@ -194,8 +216,12 @@ public final class QueryView extends BorderPane {
     private void buildLayout() {
         VBox titleBox = new VBox(4,
                 UiNodes.label("查询控制台", "page-title"),
-                UiNodes.label("只写查询 JSON；URL 由数据源、索引和端点自动拼接，无需手动输入。", "page-subtitle"));
-        HBox header = new HBox(12, titleBox, UiNodes.spacer());
+                UiNodes.label("只写查询 JSON，URL 自动拼接。", "page-subtitle"));
+        Button libraryButton = UiNodes.button("历史 / 收藏", "clock", "btn-sm");
+        libraryButton.setOnAction(_ -> openQueryLibrary());
+        Button favoriteCurrentButton = UiNodes.button("收藏当前", "star", "btn-sm");
+        favoriteCurrentButton.setOnAction(_ -> favoriteCurrentQuery());
+        HBox header = new HBox(12, titleBox, UiNodes.spacer(), favoriteCurrentButton, libraryButton);
         header.getStyleClass().add("page-header");
 
         dataSourceCombo.setPromptText("选择数据源");
@@ -372,7 +398,7 @@ public final class QueryView extends BorderPane {
         toolbar.setAlignment(Pos.CENTER_LEFT);
 
         HBox editorHeader = new HBox(8, UiNodes.label("查询 JSON", "section-title"), UiNodes.spacer(),
-                UiNodes.label("JSON 编辑器", "muted"));
+                editorStatus);
         editorHeader.setAlignment(Pos.CENTER_LEFT);
 
         VBox editorCard = new VBox(10, editorHeader, templateChips, editorWrap, inlineError, toolbar);
@@ -395,10 +421,14 @@ public final class QueryView extends BorderPane {
         copyResponseButton.setDisable(true);
         copyResponseButton.setMinWidth(Region.USE_PREF_SIZE);
         copyResponseButton.setOnAction(_ -> copyResponse());
+        exportResponseButton.setDisable(true);
+        exportResponseButton.setMinWidth(Region.USE_PREF_SIZE);
+        exportResponseButton.setOnAction(_ -> exportResponse());
         statusBadge.setMinWidth(Region.USE_PREF_SIZE);
         Label responseTitle = UiNodes.label("响应", "section-title");
         responseTitle.setMinWidth(Region.USE_PREF_SIZE);
-        HBox responseTitleRow = new HBox(8, responseTitle, statusBadge, UiNodes.spacer(), copyResponseButton);
+        HBox responseTitleRow = new HBox(8, responseTitle, statusBadge, UiNodes.spacer(),
+                exportResponseButton, copyResponseButton);
         responseTitleRow.getStyleClass().add("response-title-row");
         responseTitleRow.setAlignment(Pos.CENTER_LEFT);
         VBox responseHeader = new VBox(4, responseTitleRow, responseMeta);
@@ -458,7 +488,7 @@ public final class QueryView extends BorderPane {
         responseBodyArea.getChildren().addAll(formattedScroll, plainArea, rawArea, emptyBox, loadingOverlay);
         VBox.setVgrow(responseBodyArea, Priority.ALWAYS);
 
-        VBox responsePanel = new VBox(10, responseHeader, tabsRow, responseBodyArea);
+        VBox responsePanel = new VBox(10, responseHeader, tabsRow, findBar, responseBodyArea);
         responsePanel.getStyleClass().add("response-panel");
         responsePanel.setMaxHeight(Double.MAX_VALUE);
         VBox.setVgrow(responseBodyArea, Priority.ALWAYS);
@@ -485,9 +515,9 @@ public final class QueryView extends BorderPane {
         setCenter(rootBox);
 
         editor.setText(TEMPLATE_MATCH_ALL.stripTrailing());
-        updateLineNumbers();
+        updateEditorStatus(updateLineNumbers());
         editor.textProperty().addListener((_, _, _) -> {
-            updateLineNumbers();
+            updateEditorStatus(updateLineNumbers());
             hideInlineError();
         });
         editor.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
@@ -623,6 +653,7 @@ public final class QueryView extends BorderPane {
         clearButton.setDisable(getEndpoint);
         lineNumbers.setOpacity(getEndpoint ? 0.45 : 1.0);
         UiNodes.toggleStyleClass(editorWrap, "editor-disabled", getEndpoint);
+        updateEditorStatus(updateLineNumbers());
     }
 
     private void send() {
@@ -645,17 +676,21 @@ public final class QueryView extends BorderPane {
         }
         hideInlineError();
         setSending(true);
+        long startedAt = System.nanoTime();
 
         queryTask.run(
                 () -> context.client().executeQuery(dataSource, index, endpoint, body),
                 response -> {
                     setSending(false);
                     renderResponse(response);
+                    recordHistory(dataSource, index, endpoint, body, response.statusCode(), response.durationMs());
                 },
                 error -> {
                     setSending(false);
+                    long durationMs = (System.nanoTime() - startedAt) / 1_000_000;
                     String message = Formatters.errorMessage(error);
                     renderNetworkError(message);
+                    recordHistory(dataSource, index, endpoint, body, 0, durationMs);
                     toast("请求失败：" + Formatters.truncate(message, 80));
                 });
     }
@@ -679,6 +714,7 @@ public final class QueryView extends BorderPane {
     }
 
     private void renderResponse(QueryResponse response) {
+        findBar.close();
         currentResponse = response;
         hasResponseContent = true;
         UiNodes.setVisibleManaged(loadingOverlay, false);
@@ -698,6 +734,7 @@ public final class QueryView extends BorderPane {
         responseMeta.setText(meta.toString());
         responseMeta.setTooltip(new Tooltip(response.method() + " " + response.requestUrl() + "\n" + meta));
         copyResponseButton.setDisable(false);
+        exportResponseButton.setDisable(false);
 
         if (response.body().length() > MAX_HIGHLIGHT_CHARS) {
             // 大响应只做纯文本展示，避免逐 token 生成大量 Text 节点阻塞界面。
@@ -724,6 +761,7 @@ public final class QueryView extends BorderPane {
     }
 
     private void renderNetworkError(String message) {
+        findBar.close();
         currentResponse = null;
         hasResponseContent = true;
         UiNodes.setVisibleManaged(loadingOverlay, false);
@@ -735,6 +773,7 @@ public final class QueryView extends BorderPane {
         responseMeta.setText("网络错误或请求未完成");
         responseMeta.setTooltip(null);
         copyResponseButton.setDisable(true);
+        exportResponseButton.setDisable(true);
 
         TextFlow flow = new TextFlow();
         Text text = new Text(message);
@@ -750,6 +789,7 @@ public final class QueryView extends BorderPane {
     }
 
     private void showEmptyResponse() {
+        findBar.close();
         currentResponse = null;
         hasResponseContent = false;
         // 切换目标会作废在途请求；这里同步恢复发送按钮文案，避免残留“发送中…”。
@@ -759,6 +799,7 @@ public final class QueryView extends BorderPane {
         responseMeta.setText("");
         responseMeta.setTooltip(null);
         copyResponseButton.setDisable(true);
+        exportResponseButton.setDisable(true);
         UiNodes.setVisibleManaged(formattedScroll, false);
         UiNodes.setVisibleManaged(plainArea, false);
         UiNodes.setVisibleManaged(rawArea, false);
@@ -767,12 +808,14 @@ public final class QueryView extends BorderPane {
         UiNodes.toggleStyleClass(formattedTab, "tab-button-active", true);
         UiNodes.toggleStyleClass(plainTab, "tab-button-active", false);
         UiNodes.toggleStyleClass(rawTab, "tab-button-active", false);
+        activeResponseTab = ResponseTab.FORMATTED;
     }
 
     private void setActiveTab(ResponseTab tab) {
         if (!hasResponseContent) {
             return;
         }
+        activeResponseTab = tab;
         UiNodes.setVisibleManaged(formattedScroll, tab == ResponseTab.FORMATTED);
         UiNodes.setVisibleManaged(plainArea, tab == ResponseTab.PLAIN);
         UiNodes.setVisibleManaged(rawArea, tab == ResponseTab.RAW);
@@ -829,7 +872,7 @@ public final class QueryView extends BorderPane {
         editor.setText(template.stripTrailing());
         editor.positionCaret(0);
         hideInlineError();
-        updateLineNumbers();
+        updateEditorStatus(updateLineNumbers());
     }
 
     private void showInlineError(String message) {
@@ -841,7 +884,7 @@ public final class QueryView extends BorderPane {
         UiNodes.setVisibleManaged(inlineError, false);
     }
 
-    private void updateLineNumbers() {
+    private int updateLineNumbers() {
         String text = editor.getText() == null ? "" : editor.getText();
         int lines = 1;
         for (int i = 0; i < text.length(); i++) {
@@ -857,6 +900,149 @@ public final class QueryView extends BorderPane {
             numbers.append(i);
         }
         lineNumbers.setText(numbers.toString());
+        return lines;
+    }
+
+    private void updateEditorStatus(int lines) {
+        QueryEndpoint endpoint = endpointCombo.getValue();
+        if (endpoint != null && isGetEndpoint(endpoint)) {
+            editorStatus.setText("GET 端点 · 无需请求体");
+            UiNodes.toggleStyleClass(editorStatus, "editor-status-error", false);
+            return;
+        }
+        String text = editor.getText() == null ? "" : editor.getText();
+        if (text.isBlank()) {
+            editorStatus.setText(lines + " 行 · JSON 为空");
+            UiNodes.toggleStyleClass(editorStatus, "editor-status-error", false);
+            return;
+        }
+        try {
+            JsonUtil.parseObject(text);
+            editorStatus.setText(lines + " 行 · JSON 合法");
+            UiNodes.toggleStyleClass(editorStatus, "editor-status-error", false);
+        } catch (RuntimeException _) {
+            editorStatus.setText(lines + " 行 · JSON 有误");
+            UiNodes.toggleStyleClass(editorStatus, "editor-status-error", true);
+        }
+    }
+
+    private void openQueryLibrary() {
+        var dialog = new QueryLibraryDialog(window(), context, this::applyDraft);
+        Animations.animateDialog(dialog);
+        dialog.showAndWait();
+    }
+
+    private void applyDraft(QueryDraft draft) {
+        DataSourceConfig dataSource = context.findDataSource(draft.dataSourceId());
+        if (dataSource == null) {
+            toast("数据源不存在，无法回填");
+            return;
+        }
+        context.selectDataSource(dataSource.getId());
+        context.selectIndex(draft.index());
+        boolean sameSource = dataSourceCombo.getValue() != null
+                && Objects.equals(dataSourceCombo.getValue().getId(), dataSource.getId());
+        if (!sameSource) {
+            queryTask.cancel();
+            showEmptyResponse();
+            updatingDataSourceCombo = true;
+            dataSourceCombo.setValue(dataSource);
+            updatingDataSourceCombo = false;
+            context.selectIndex(draft.index());
+            loadIndices(dataSource);
+        } else if (draft.index() != null && !draft.index().isBlank()) {
+            if (!indexCombo.getItems().contains(draft.index())) {
+                loadIndices(dataSource);
+            } else {
+                indexCombo.setValue(draft.index());
+            }
+        }
+        if (draft.endpoint() != null) {
+            endpointCombo.setValue(draft.endpoint());
+        }
+        editor.setText(draft.requestBody() == null ? "" : draft.requestBody());
+        editor.positionCaret(0);
+        hideInlineError();
+        updateEditorStatus(updateLineNumbers());
+    }
+
+    private void favoriteCurrentQuery() {
+        DataSourceConfig dataSource = dataSourceCombo.getValue();
+        String index = indexCombo.getValue();
+        QueryEndpoint endpoint = endpointCombo.getValue();
+        if (dataSource == null || index == null || index.isBlank() || endpoint == null) {
+            toast("请先选择数据源和索引");
+            return;
+        }
+        boolean getEndpoint = isGetEndpoint(endpoint);
+        String body = getEndpoint ? "" : (editor.getText() == null ? "" : editor.getText().trim());
+        if (!getEndpoint && !body.isEmpty()) {
+            try {
+                JsonUtil.parseObject(body);
+            } catch (RuntimeException _) {
+                toast("当前 JSON 有误，无法收藏");
+                return;
+            }
+        }
+        String defaultName = index + " " + endpoint.getPath();
+        UiNodes.promptText(window(), "收藏当前查询", "为当前查询命名", defaultName).ifPresent(name -> {
+            try {
+                context.historyStore().saveQuery(name, dataSource.getId(), index, endpoint, body, Instant.now());
+                toast("已收藏：" + name.trim());
+            } catch (RuntimeException e) {
+                toast("收藏失败：" + Formatters.messageOf(e));
+            }
+        });
+    }
+
+    private void recordHistory(DataSourceConfig dataSource, String index, QueryEndpoint endpoint, String body,
+                               int statusCode, long durationMs) {
+        String dataSourceId = dataSource == null ? null : dataSource.getId();
+        Instant executedAt = Instant.now();
+        try {
+            context.executor().execute(() -> {
+                try {
+                    context.historyStore().addHistory(dataSourceId, index, endpoint, body,
+                            statusCode, durationMs, executedAt);
+                } catch (RuntimeException _) {
+                    // 历史写入失败不影响查询结果展示。
+                }
+            });
+        } catch (RuntimeException _) {
+            // 应用退出或执行器关闭时忽略历史写入。
+        }
+    }
+
+    private void exportResponse() {
+        QueryResponse response = currentResponse;
+        if (response == null) {
+            return;
+        }
+        JsonExporter.exportJson(window(), context.executor(), "导出当前响应", "elastic-panel-response.json",
+                () -> {
+                    String body = Formatters.text(response.body());
+                    try {
+                        return JsonUtil.pretty(body);
+                    } catch (RuntimeException _) {
+                        return body;
+                    }
+                },
+                _ -> toast("响应已导出"),
+                message -> toast("导出失败：" + message));
+    }
+
+    private TextArea findTargetArea() {
+        if (activeResponseTab == ResponseTab.RAW) {
+            return rawArea;
+        }
+        if (activeResponseTab == ResponseTab.FORMATTED) {
+            setActiveTab(ResponseTab.PLAIN);
+        }
+        return plainArea;
+    }
+
+    private Window window() {
+        return getScene() == null ? null : getScene().getWindow();
     }
 
     /**

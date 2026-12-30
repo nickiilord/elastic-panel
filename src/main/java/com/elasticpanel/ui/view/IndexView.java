@@ -8,13 +8,17 @@ import com.elasticpanel.core.model.QueryResponse;
 import com.elasticpanel.core.model.SearchHit;
 import com.elasticpanel.core.model.SearchRequest;
 import com.elasticpanel.core.model.SearchResult;
+import com.elasticpanel.core.model.SortDirection;
+import com.elasticpanel.core.model.TimeRange;
 import com.elasticpanel.ui.component.DocumentRow;
 import com.elasticpanel.ui.component.FilterBar;
+import com.elasticpanel.ui.component.JsonViewer;
 import com.elasticpanel.ui.component.Toast;
 import com.elasticpanel.ui.support.Animations;
 import com.elasticpanel.ui.support.AppContext;
 import com.elasticpanel.ui.support.Formatters;
 import com.elasticpanel.ui.support.Icons;
+import com.elasticpanel.ui.support.JsonExporter;
 import com.elasticpanel.ui.support.LatestTask;
 import com.elasticpanel.ui.support.Page;
 import com.elasticpanel.ui.support.UiNodes;
@@ -37,6 +41,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.TextAlignment;
+import javafx.stage.Window;
 import javafx.util.StringConverter;
 import tools.jackson.databind.JsonNode;
 
@@ -72,6 +77,15 @@ public final class IndexView extends BorderPane {
     private final Label dataHeaderMeta = UiNodes.label("", "muted");
 
     private final FilterBar filterBar = new FilterBar();
+    private final ComboBox<String> sortFieldCombo = new ComboBox<>();
+    private final ComboBox<SortDirection> sortDirectionCombo = new ComboBox<>();
+    private final ComboBox<String> timeFieldCombo = new ComboBox<>();
+    private final ComboBox<TimeRange> timeRangeCombo = new ComboBox<>();
+    private final Button documentsTab = new Button("文档");
+    private final Button mappingTab = new Button("Mapping");
+    private final VBox documentsPane = new VBox(12);
+    private final StackPane mappingArea = new StackPane();
+    private final ScrollPane mappingScroll = new ScrollPane();
     private final HBox metaRow = new HBox(8);
     private final HBox paginationBox = new HBox(6);
     private final StackPane tableArea = new StackPane();
@@ -91,6 +105,10 @@ public final class IndexView extends BorderPane {
     private int currentPage;
     private int pageSize = 20;
     private boolean updatingDataSourceCombo;
+    private boolean updatingQueryOptions;
+    private String currentMappingJson;
+    private String mappingError = "";
+    private boolean mappingLoading;
 
     public IndexView(AppContext context) {
         this.context = context;
@@ -188,7 +206,7 @@ public final class IndexView extends BorderPane {
         indexScroll.setMinHeight(180);
         indexScroll.setMaxHeight(Double.MAX_VALUE);
         VBox.setVgrow(indexScroll, Priority.ALWAYS);
-        VBox indexSidebar = new VBox(10, indexSearchField, indexScroll, UiNodes.hint("点击索引查看文档"));
+        VBox indexSidebar = new VBox(10, indexSearchField, indexScroll);
         indexSidebar.getStyleClass().add("index-sidebar");
         indexSidebar.setMaxHeight(Double.MAX_VALUE);
 
@@ -196,6 +214,68 @@ public final class IndexView extends BorderPane {
         dataHeaderTop.setAlignment(Pos.CENTER_LEFT);
 
         filterBar.setOnChange(() -> loadDocuments(0));
+        filterBar.setOnClear(this::resetSortAndTime);
+
+        sortFieldCombo.setEditable(true);
+        sortFieldCombo.getStyleClass().add("field-combo");
+        sortFieldCombo.setPromptText("排序字段");
+        sortFieldCombo.setPrefWidth(150);
+        sortFieldCombo.setMinWidth(150);
+        sortFieldCombo.setMaxWidth(150);
+        sortFieldCombo.setItems(FXCollections.observableArrayList());
+        sortFieldCombo.setOnAction(_ -> {
+            if (!updatingQueryOptions) {
+                loadDocuments(0);
+            }
+        });
+        sortDirectionCombo.setItems(FXCollections.observableArrayList(SortDirection.values()));
+        sortDirectionCombo.setValue(SortDirection.ASC);
+        UiNodes.configureEnumCombo(sortDirectionCombo, SortDirection::getLabel);
+        sortDirectionCombo.setPrefWidth(80);
+        sortDirectionCombo.setMinWidth(80);
+        sortDirectionCombo.setMaxWidth(80);
+        sortDirectionCombo.valueProperty().addListener((_, _, _) -> {
+            if (!updatingQueryOptions) {
+                loadDocuments(0);
+            }
+        });
+        timeFieldCombo.setEditable(true);
+        timeFieldCombo.getStyleClass().add("field-combo");
+        timeFieldCombo.setPromptText("时间字段");
+        timeFieldCombo.setPrefWidth(140);
+        timeFieldCombo.setMinWidth(140);
+        timeFieldCombo.setMaxWidth(140);
+        timeFieldCombo.setItems(FXCollections.observableArrayList());
+        timeFieldCombo.setOnAction(_ -> {
+            if (!updatingQueryOptions) {
+                loadDocuments(0);
+            }
+        });
+        timeRangeCombo.setItems(FXCollections.observableArrayList(TimeRange.values()));
+        timeRangeCombo.setValue(TimeRange.ALL);
+        UiNodes.configureEnumCombo(timeRangeCombo, TimeRange::getLabel);
+        timeRangeCombo.setPrefWidth(110);
+        timeRangeCombo.setMinWidth(110);
+        timeRangeCombo.setMaxWidth(110);
+        timeRangeCombo.valueProperty().addListener((_, _, _) -> {
+            if (!updatingQueryOptions) {
+                loadDocuments(0);
+            }
+        });
+        Label sortLabel = UiNodes.label("排序", "muted");
+        sortLabel.setMinWidth(Region.USE_PREF_SIZE);
+        Label timeLabel = UiNodes.label("时间", "muted");
+        timeLabel.setMinWidth(Region.USE_PREF_SIZE);
+        HBox queryOptionsRow = new HBox(8,
+                sortLabel,
+                sortFieldCombo,
+                sortDirectionCombo,
+                timeLabel,
+                timeFieldCombo,
+                timeRangeCombo);
+        queryOptionsRow.getStyleClass().add("filter-row");
+        queryOptionsRow.setAlignment(Pos.CENTER_LEFT);
+        filterBar.addRow(queryOptionsRow);
 
         resultMeta.setMinWidth(0);
         resultMeta.setMaxWidth(Double.MAX_VALUE);
@@ -243,11 +323,38 @@ public final class IndexView extends BorderPane {
         tableArea.getChildren().add(tableScroll);
         VBox.setVgrow(tableArea, Priority.ALWAYS);
 
+        documentsPane.getChildren().addAll(filterBar, metaRow, tableArea, paginationBox);
+        documentsPane.setFillWidth(true);
+        documentsPane.setMinWidth(0);
+        documentsPane.setMaxHeight(Double.MAX_VALUE);
+        VBox.setVgrow(tableArea, Priority.ALWAYS);
+
+        mappingScroll.setFitToWidth(true);
+        mappingScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        mappingScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        mappingScroll.setMinHeight(160);
+        mappingScroll.setMaxHeight(Double.MAX_VALUE);
+        mappingScroll.getStyleClass().add("mapping-scroll");
+        mappingArea.getStyleClass().add("mapping-area");
+        mappingArea.setMinHeight(160);
+        mappingArea.setMinWidth(0);
+        mappingArea.setMaxHeight(Double.MAX_VALUE);
+        mappingArea.getChildren().add(mappingScroll);
+        VBox.setVgrow(mappingArea, Priority.ALWAYS);
+
+        documentsTab.getStyleClass().addAll("tab-button", "tab-button-active");
+        mappingTab.getStyleClass().add("tab-button");
+        documentsTab.setOnAction(_ -> showDocumentsTab());
+        mappingTab.setOnAction(_ -> showMappingTab());
+        HBox dataTabs = new HBox(4, documentsTab, mappingTab);
+        dataTabs.setAlignment(Pos.CENTER_LEFT);
+
         browserBox.setFillWidth(true);
         browserBox.setMinWidth(0);
         browserBox.setMaxHeight(Double.MAX_VALUE);
-        browserBox.getChildren().addAll(dataHeader, filterBar, metaRow, tableArea, paginationBox);
-        VBox.setVgrow(tableArea, Priority.ALWAYS);
+        browserBox.getChildren().addAll(dataHeader, dataTabs, documentsPane, mappingArea);
+        VBox.setVgrow(documentsPane, Priority.ALWAYS);
+        VBox.setVgrow(mappingArea, Priority.ALWAYS);
 
         placeholderBox.setAlignment(Pos.CENTER);
         placeholderBox.setMinHeight(260);
@@ -277,6 +384,7 @@ public final class IndexView extends BorderPane {
         VBox.setVgrow(split, Priority.ALWAYS);
         setCenter(rootBox);
 
+        showDocumentsTab();
         showPlaceholder("database", "请选择数据源", "从上方选择一个数据源，然后点击左侧索引查看文档。", null, null);
     }
 
@@ -341,6 +449,12 @@ public final class IndexView extends BorderPane {
         fieldNames.clear();
         filterBar.reset();
         filterBar.setFields(fieldNames);
+        resetQueryOptions();
+        currentMappingJson = null;
+        mappingError = "";
+        mappingLoading = false;
+        mappingScroll.setContent(null);
+        showDocumentsTab();
         // 切换索引时先清空上一个索引的结果，避免新标题下短暂显示旧表格与旧统计。
         currentResult = null;
         tableBox.getChildren().clear();
@@ -360,6 +474,10 @@ public final class IndexView extends BorderPane {
         }
         DataSourceConfig dataSource = currentDataSource;
         String index = currentIndex;
+        mappingLoading = true;
+        mappingError = "";
+        currentMappingJson = null;
+        renderMapping();
         mappingTask.run(() -> {
             QueryResponse response = context.client().executeQuery(dataSource, index, QueryEndpoint.MAPPING, "");
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
@@ -368,31 +486,57 @@ public final class IndexView extends BorderPane {
             try {
                 JsonNode root = JsonUtil.parseObject(response.body());
                 Set<String> names = new LinkedHashSet<>();
+                Set<String> dateFields = new LinkedHashSet<>();
                 for (Map.Entry<String, JsonNode> entry : root.properties()) {
                     JsonNode mappings = entry.getValue().get("mappings");
                     if (mappings != null) {
-                        collectFields(mappings.get("properties"), "", names);
+                        collectFields(mappings.get("properties"), "", names, dateFields);
                     }
                 }
-                return names;
+                return new MappingData(names, dateFields, response.body());
             } catch (RuntimeException _) {
                 // 映射解析失败不影响数据浏览，字段下拉仍允许手动输入。
                 return null;
             }
-        }, names -> {
-            if (names == null) {
+        }, data -> {
+            mappingLoading = false;
+            if (data == null) {
+                mappingError = "Mapping 请求失败";
+                renderMapping();
                 return;
             }
             fieldNames.clear();
-            fieldNames.addAll(names);
+            fieldNames.addAll(data.fields());
             filterBar.setFields(fieldNames);
-        }, _ -> { });
+            sortFieldCombo.setItems(FXCollections.observableArrayList(fieldNames));
+            timeFieldCombo.setItems(FXCollections.observableArrayList(data.dateFields()));
+            String currentTimeField = currentTimeField();
+            String chosenTimeField = data.dateFields().contains("@timestamp")
+                    ? "@timestamp"
+                    : data.dateFields().isEmpty() ? null : data.dateFields().iterator().next();
+            if (currentTimeField.isEmpty() || !data.dateFields().contains(currentTimeField)) {
+                updatingQueryOptions = true;
+                timeFieldCombo.setValue(chosenTimeField);
+                timeFieldCombo.getEditor().setText(chosenTimeField == null ? "" : chosenTimeField);
+                updatingQueryOptions = false;
+            }
+            currentMappingJson = data.body();
+            mappingError = "";
+            renderMapping();
+        }, error -> {
+            mappingLoading = false;
+            mappingError = Formatters.errorMessage(error);
+            renderMapping();
+        });
+    }
+
+    private record MappingData(Set<String> fields, Set<String> dateFields, String body) {
     }
 
     /**
      * 递归收集 mapping 中的字段名，嵌套字段用点号连接。
      */
-    private void collectFields(JsonNode properties, String prefix, Set<String> output) {
+    private void collectFields(JsonNode properties, String prefix, Set<String> output, Set<String> dateFields) {
         if (properties == null || !properties.isObject()) {
             return;
         }
@@ -400,8 +544,13 @@ public final class IndexView extends BorderPane {
             String name = prefix.isEmpty() ? entry.getKey() : prefix + "." + entry.getKey();
             output.add(name);
             JsonNode child = entry.getValue();
-            if (child != null && child.has("properties")) {
-                collectFields(child.get("properties"), name, output);
+            if (child != null) {
+                if (child.has("type") && "date".equals(child.get("type").asString(""))) {
+                    dateFields.add(name);
+                }
+                if (child.has("properties")) {
+                    collectFields(child.get("properties"), name, output, dateFields);
+                }
             }
         }
     }
@@ -415,8 +564,24 @@ public final class IndexView extends BorderPane {
         DataSourceConfig dataSource = currentDataSource;
         String index = currentIndex;
         String keyword = filterBar.keyword();
+        String sortField = currentSortField();
+        SortDirection direction = sortDirectionCombo.getValue() == null
+                ? SortDirection.ASC : sortDirectionCombo.getValue();
+        TimeRange timeRange = timeRangeCombo.getValue() == null
+                ? TimeRange.ALL : timeRangeCombo.getValue();
+        String timeField = currentTimeField();
+        if (timeRange.isActive() && timeField.isEmpty()) {
+            toast("请填写时间字段");
+            updatingQueryOptions = true;
+            timeRangeCombo.setValue(TimeRange.ALL);
+            updatingQueryOptions = false;
+            loadDocuments(0);
+            return;
+        }
         SearchRequest request = new SearchRequest(index, keyword.isEmpty() ? null : keyword,
-                filterBar.filters(), currentPage, pageSize);
+                filterBar.filters(), currentPage, pageSize,
+                sortField.isEmpty() ? null : sortField, direction == SortDirection.DESC,
+                timeField.isEmpty() ? null : timeField, timeRange);
         showLoadingOverlay(true);
 
         searchTask.run(
@@ -501,18 +666,26 @@ public final class IndexView extends BorderPane {
         HBox.setHgrow(title, Priority.ALWAYS);
         dataHeaderTop.getChildren().add(title);
         if (info != null) {
-            dataHeaderTop.getChildren().add(UiNodes.badge(healthLabel(info.health()), healthBadgeClass(info.health())));
-            dataHeaderTop.getChildren().add(UiNodes.badge(statusLabel(info.status()), "badge-gray"));
+            Label healthBadge = UiNodes.badge(healthLabel(info.health()), healthBadgeClass(info.health()));
+            healthBadge.setMinWidth(Region.USE_PREF_SIZE);
+            Label statusBadge = UiNodes.badge(statusLabel(info.status()), "badge-gray");
+            statusBadge.setMinWidth(Region.USE_PREF_SIZE);
+            dataHeaderTop.getChildren().addAll(healthBadge, statusBadge);
         }
         Button refreshButton = UiNodes.button("刷新数据", "refresh", "btn-sm");
+        refreshButton.setMinWidth(Region.USE_PREF_SIZE);
         refreshButton.setOnAction(_ -> loadDocuments(currentPage));
+        Button exportButton = UiNodes.button("导出 JSON", "download", "btn-sm");
+        exportButton.setMinWidth(Region.USE_PREF_SIZE);
+        exportButton.setOnAction(_ -> exportCurrentPage());
         Button queryButton = UiNodes.button("查询控制台", "terminal", "btn-sm");
+        queryButton.setMinWidth(Region.USE_PREF_SIZE);
         queryButton.setOnAction(_ -> {
             if (currentDataSource != null) {
                 context.openQuery(currentDataSource.getId(), currentIndex);
             }
         });
-        dataHeaderTop.getChildren().addAll(refreshButton, queryButton);
+        dataHeaderTop.getChildren().addAll(exportButton, refreshButton, queryButton);
         dataHeaderMeta.setText(info == null ? ""
                 : Formatters.formatCount(info.docsCount()) + " 条文档 · " + info.storeSize());
     }
@@ -622,6 +795,125 @@ public final class IndexView extends BorderPane {
         next.setDisable(currentPage >= pages - 1);
         next.setOnAction(_ -> loadDocuments(currentPage + 1));
         paginationBox.getChildren().add(next);
+    }
+
+    private void resetQueryOptions() {
+        updatingQueryOptions = true;
+        sortFieldCombo.setItems(FXCollections.observableArrayList());
+        sortFieldCombo.setValue(null);
+        sortFieldCombo.getEditor().clear();
+        sortDirectionCombo.setValue(SortDirection.ASC);
+        timeFieldCombo.setItems(FXCollections.observableArrayList());
+        timeFieldCombo.setValue(null);
+        timeFieldCombo.getEditor().clear();
+        timeRangeCombo.setValue(TimeRange.ALL);
+        updatingQueryOptions = false;
+    }
+
+    private void resetSortAndTime() {
+        updatingQueryOptions = true;
+        sortFieldCombo.setValue(null);
+        sortFieldCombo.getEditor().clear();
+        sortDirectionCombo.setValue(SortDirection.ASC);
+        timeRangeCombo.setValue(TimeRange.ALL);
+        updatingQueryOptions = false;
+    }
+
+    private String currentSortField() {
+        if (sortFieldCombo.isEditable()) {
+            String typed = sortFieldCombo.getEditor().getText();
+            if (typed != null && !typed.isBlank()) {
+                return typed.trim();
+            }
+        }
+        String value = sortFieldCombo.getValue();
+        return value == null ? "" : value.trim();
+    }
+
+    private String currentTimeField() {
+        if (timeFieldCombo.isEditable()) {
+            String typed = timeFieldCombo.getEditor().getText();
+            if (typed != null && !typed.isBlank()) {
+                return typed.trim();
+            }
+        }
+        String value = timeFieldCombo.getValue();
+        return value == null ? "" : value.trim();
+    }
+
+    private void showDocumentsTab() {
+        UiNodes.setVisibleManaged(documentsPane, true);
+        UiNodes.setVisibleManaged(mappingArea, false);
+        UiNodes.toggleStyleClass(documentsTab, "tab-button-active", true);
+        UiNodes.toggleStyleClass(mappingTab, "tab-button-active", false);
+    }
+
+    private void showMappingTab() {
+        UiNodes.setVisibleManaged(documentsPane, false);
+        UiNodes.setVisibleManaged(mappingArea, true);
+        UiNodes.toggleStyleClass(documentsTab, "tab-button-active", false);
+        UiNodes.toggleStyleClass(mappingTab, "tab-button-active", true);
+        renderMapping();
+    }
+
+    private void renderMapping() {
+        if (mappingLoading) {
+            mappingScroll.setContent(buildMappingPlaceholder("正在加载 Mapping…", ""));
+            return;
+        }
+        if (currentMappingJson != null && !currentMappingJson.isBlank()) {
+            mappingScroll.setContent(new JsonViewer(currentMappingJson, this::toast));
+            return;
+        }
+        String title = mappingError.isBlank() ? "暂无 Mapping" : "Mapping 加载失败";
+        String text = mappingError.isBlank() ? "选择索引后会自动加载 Mapping。" : mappingError;
+        mappingScroll.setContent(buildMappingPlaceholder(title, text));
+    }
+
+    private VBox buildMappingPlaceholder(String title, String text) {
+        VBox box = new VBox(10);
+        box.getStyleClass().add("empty-state");
+        box.setAlignment(Pos.CENTER);
+        box.setMaxWidth(520);
+        Label titleLabel = UiNodes.label(title, "empty-title");
+        Label textLabel = UiNodes.label(text, "empty-text");
+        textLabel.setMaxWidth(460);
+        textLabel.setWrapText(true);
+        textLabel.setTextAlignment(TextAlignment.CENTER);
+        box.getChildren().addAll(Icons.icon("layers", 38, "#94A3B8"), titleLabel);
+        if (!text.isBlank()) {
+            box.getChildren().add(textLabel);
+        }
+        return box;
+    }
+
+    private void exportCurrentPage() {
+        SearchResult result = currentResult;
+        if (result == null || result.hits().isEmpty()) {
+            toast("当前页没有可导出的文档");
+            return;
+        }
+        String safeIndex = currentIndex == null
+                ? "documents" : currentIndex.replaceAll("[^a-zA-Z0-9._-]", "_");
+        int page = currentPage;
+        JsonExporter.exportJson(window(), context.executor(), "导出当前页文档",
+                "elastic-panel-" + safeIndex + "-page-" + (page + 1) + ".json",
+                () -> {
+                    var array = JsonUtil.mapper().createArrayNode();
+                    for (SearchHit hit : result.hits()) {
+                        var item = array.addObject();
+                        item.put("_index", hit.index());
+                        item.put("_id", hit.id());
+                        item.set("_source", hit.source());
+                    }
+                    return JsonUtil.pretty(array);
+                },
+                _ -> toast("已导出当前页文档"),
+                message -> toast("导出失败：" + message));
+    }
+
+    private Window window() {
+        return getScene() == null ? null : getScene().getWindow();
     }
 
     private void showLoadingOverlay(boolean show) {

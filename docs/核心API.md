@@ -34,7 +34,10 @@ com.elasticpanel.core
 ├── query/
 │   └── SearchQueryBuilder.java   搜索请求体构造
 ├── store/
-│   └── DataSourceStore.java      数据源持久化（H2 文件数据库 + AES-256-GCM）
+│   ├── DataSourceStore.java      数据源持久化（H2 文件数据库 + AES-256-GCM）
+│   └── QueryHistoryStore.java    查询历史与收藏持久化（同一 H2 数据库）
+├── update/
+│   └── UpdateChecker.java        手动检查更新（语义化版本比较 + Release 元数据解析）
 └── util/
     └── ByteSizes.java            字节数格式化（供 EsClient 与界面共用）
 ```
@@ -106,19 +109,23 @@ public record SearchFilter(String field, FilterOperator operator, String value)
 ### 2.6 `SearchRequest`
 
 ```java
-public record SearchRequest(String index, String keyword, List<SearchFilter> filters, int page, int pageSize)
+public record SearchRequest(String index, String keyword, List<SearchFilter> filters, int page, int pageSize,
+                            String sortField, boolean sortDesc, String timeField, TimeRange timeRange)
 ```
 
 - `index` 不能为 `null` 或空白，否则抛出 `IllegalArgumentException`。
 - `filters` 为 `null` 时归一化为 `List.of()`；非 `null` 时逐项检查不能为 `null`，并复制为不可变列表，外部修改原列表不影响请求对象。
 - `page` 必须大于等于 0，`pageSize` 必须在 1 到 200 之间（含边界），否则抛出 `IllegalArgumentException`。常量 `MIN_PAGE_SIZE = 1`、`MAX_PAGE_SIZE = 200`。
 - `keyword` 允许为 `null` 或空白，表示不限定关键词。
+- `sortField` 为 `null` 或空白时不排序；非空时 `sortDesc` 决定升序或降序。
+- `timeRange` 为 `null` 时按 `TimeRange.ALL` 处理；启用时间范围时 `timeField` 不能为空，否则抛出 `IllegalArgumentException`。
 
 便捷构造器：
 
 ```java
 public SearchRequest(String index, String keyword, int page, int pageSize)
 public SearchRequest(String index, String keyword, List<SearchFilter> filters, int pageSize) // 第一页，page = 0
+public SearchRequest(String index, String keyword, List<SearchFilter> filters, int page, int pageSize) // 兼容旧调用
 ```
 
 ### 2.7 `SearchHit` 与 `SearchResult`
@@ -540,10 +547,10 @@ $env:Path="$env:JAVA_HOME\bin;$env:Path"
 
 ### 9.3 测试结果
 
-最近一次运行（2026-12-29）结果：
+最近一次运行（2026-12-30）结果：
 
 ```text
-Tests run: 141, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 164, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
@@ -556,8 +563,10 @@ BUILD SUCCESS
 | `EsUrlsTest` | 23 | 0 | 0 | 0 |
 | `JsonUtilTest` | 14 | 0 | 0 | 0 |
 | `ModelTest` | 16 | 0 | 0 | 0 |
-| `SearchQueryBuilderTest` | 19 | 0 | 0 | 0 |
-| 合计 | 141 | 0 | 0 | 0 |
+| `SearchQueryBuilderTest` | 25 | 0 | 0 | 0 |
+| `QueryHistoryStoreTest` | 7 | 0 | 0 | 0 |
+| `UpdateCheckerTest` | 10 | 0 | 0 | 0 |
+| 合计 | 164 | 0 | 0 | 0 |
 
 `ignoreTls` 的测试使用自签证书的本地 HTTPS 模拟服务：`ignoreTls=true` 访问 127.0.0.1（证书主体为 CN=localhost，证书链不受信任且主机名不匹配）时连接与查询成功；`ignoreTls=false` 时连接测试返回失败、`executeQuery` 抛出 `EsClientException`。因此 `ignoreTls` 行为已在 JDK 27 下实际验证，并非仅检查“不抛异常”。
 

@@ -31,6 +31,7 @@ public final class FilterBar extends VBox {
     private final FlowPane chipsPane = new FlowPane(8, 6);
     private final List<SearchFilter> filters = new ArrayList<>();
     private Runnable onChange = () -> { };
+    private Runnable onClear = () -> { };
 
     public FilterBar() {
         super(8);
@@ -98,6 +99,17 @@ public final class FilterBar extends VBox {
         this.onChange = onChange == null ? () -> { } : onChange;
     }
 
+    public void setOnClear(Runnable onClear) {
+        this.onClear = onClear == null ? () -> { } : onClear;
+    }
+
+    /**
+     * 在条件标签之前插入一行附加筛选控件，保持它们位于同一张筛选卡片内。
+     */
+    public void addRow(javafx.scene.Node row) {
+        getChildren().add(getChildren().size() - 1, row);
+    }
+
     public String keyword() {
         return keywordField.getText() == null ? "" : keywordField.getText().trim();
     }
@@ -150,6 +162,7 @@ public final class FilterBar extends VBox {
         filters.clear();
         valueField.clear();
         renderChips();
+        onClear.run();
         notifyChange();
     }
 

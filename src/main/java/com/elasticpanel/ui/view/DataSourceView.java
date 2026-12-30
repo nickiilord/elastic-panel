@@ -44,7 +44,8 @@ public final class DataSourceView extends BorderPane {
     private final Label totalValue = new Label();
     private final Label onlineValue = new Label();
     private final Label offlineValue = new Label();
-    private final Label untestedValue = new Label();
+    private final HBox onlinePill;
+    private final HBox offlinePill;
     /** 本页面会话内的连接状态，key 为数据源 id。 */
     private final Map<String, ConnectionState> testResults = new HashMap<>();
     /** 进行中的测试，key 为数据源 id，value 为本次测试的标识。 */
@@ -68,11 +69,12 @@ public final class DataSourceView extends BorderPane {
         header.getStyleClass().add("page-header");
         header.setMaxWidth(Double.MAX_VALUE);
 
+        onlinePill = statPill(onlineValue, "在线");
+        offlinePill = statPill(offlineValue, "离线");
         var statsRow = UiNodes.hbox(8,
                 statPill(totalValue, "数据源"),
-                statPill(onlineValue, "在线"),
-                statPill(offlineValue, "离线"),
-                statPill(untestedValue, "未测试"));
+                onlinePill,
+                offlinePill);
         statsRow.getStyleClass().add("stat-pills");
         statsRow.setMaxWidth(Double.MAX_VALUE);
 
@@ -137,19 +139,21 @@ public final class DataSourceView extends BorderPane {
     private void updateStats() {
         int online = 0;
         int offline = 0;
-        int untested = 0;
         for (DataSourceConfig config : context.dataSources()) {
             ConnectionState state = testResults.getOrDefault(config.getId(), new ConnectionState.Untested());
             switch (state) {
                 case ConnectionState.Online _ -> online++;
                 case ConnectionState.Offline _ -> offline++;
-                case ConnectionState.Untested _, ConnectionState.Testing _ -> untested++;
+                case ConnectionState.Untested _, ConnectionState.Testing _ -> {
+                }
             }
         }
         totalValue.setText(Formatters.formatCount(context.dataSources().size()));
         onlineValue.setText(Formatters.formatCount(online));
         offlineValue.setText(Formatters.formatCount(offline));
-        untestedValue.setText(Formatters.formatCount(untested));
+        boolean hasTested = online + offline > 0;
+        UiNodes.setVisibleManaged(onlinePill, hasTested);
+        UiNodes.setVisibleManaged(offlinePill, hasTested);
     }
 
     private VBox buildEmptyState() {
@@ -228,6 +232,7 @@ public final class DataSourceView extends BorderPane {
 
         var metaLabel = UiNodes.label(connectionSummary(state), "ds-meta");
         metaLabel.setWrapText(true);
+        UiNodes.setVisibleManaged(metaLabel, !metaLabel.getText().isEmpty());
         var metaRow = new FlowPane(Orientation.HORIZONTAL, 10, 6,
                 metaLabel,
                 UiNodes.label("超时 " + config.getTimeoutSeconds() + " 秒", "ds-meta"));
@@ -303,10 +308,10 @@ public final class DataSourceView extends BorderPane {
 
     private static String connectionSummary(ConnectionState state) {
         return switch (state) {
-            case ConnectionState.Untested _ -> "尚未测试连接";
+            case ConnectionState.Untested _ -> "";
             case ConnectionState.Testing _ -> "正在测试连接…";
             case ConnectionState.Online(var version, var cluster, var durationMs) ->
-                    "Elasticsearch " + version + " · " + cluster + " · 测试耗时 " + Formatters.formatDuration(durationMs);
+                    "Elasticsearch " + version + " · " + cluster + " · " + Formatters.formatDuration(durationMs);
             case ConnectionState.Offline(var message) ->
                     "连接失败：" + Formatters.truncate(Formatters.failureDetail(message), 90);
         };
@@ -372,15 +377,12 @@ public final class DataSourceView extends BorderPane {
         testResults.put(id, state);
         refresh();
 
-        String message = switch (state) {
-            case ConnectionState.Online(var version, var cluster, var durationMs) ->
-                    "连接成功 · " + cluster + " " + version;
+        switch (state) {
             case ConnectionState.Offline(var detail) ->
-                    "连接失败：" + Formatters.truncate(Formatters.failureDetail(detail), 80);
-            case ConnectionState.Testing _ -> "正在测试连接…";
-            case ConnectionState.Untested _ -> "尚未测试连接";
-        };
-        Toast.show(window(), message);
+                    Toast.show(window(), "连接失败：" + Formatters.truncate(Formatters.failureDetail(detail), 80));
+            case ConnectionState.Online _, ConnectionState.Testing _, ConnectionState.Untested _ -> {
+            }
+        }
     }
 
     /**
