@@ -154,7 +154,7 @@ bash scripts/package-linux.sh
 输出位于 `dist/`：
 
 - Windows：`elastic-panel/` 便携版、`elastic-panel-0.1.0.exe`、`elastic-panel-0.1.0.msi`。
-- macOS：`elastic-panel-0.1.0.dmg`。
+- macOS：`elastic-panel-0.1.0-macos-arm64.dmg`、`elastic-panel-0.1.0-macos-x64.dmg`。
 - Linux：`elastic-panel_0.1.0_amd64.deb`、`elastic-panel-0.1.0-1.x86_64.rpm`。
 
 打包脚本会先执行 `mvn clean package`，再把主 jar 和非 JavaFX 依赖复制到 `target/package-input`，JavaFX 模块通过 `--module-path target/lib` 和 `--add-modules` 链接进运行时。当前模块列表为：
@@ -172,7 +172,7 @@ javafx.controls,java.sql,java.sql.rowset,java.net.http,java.naming,java.manageme
 - `macos-15-intel`：macOS x64 的 DMG。
 - `ubuntu-latest`：Linux x64 的 DEB、RPM。
 
-工作流在推送到 `master`、推送 `v*` 标签或手动触发时运行，产物通过 Actions 的 Artifacts 下载。
+工作流在推送到 `master`、推送 `v*` 标签或手动触发时运行，产物通过 Actions 的 Artifacts 下载。推送 `v*` 标签时，`release` 任务还会把四个平台的安装包汇总并创建 GitHub Release，同时把 Windows 便携版目录压缩为 `elastic-panel-<version>-windows-portable.zip`。
 
 默认生成的是未签名安装包。配置以下 Secrets 后会自动签名：
 

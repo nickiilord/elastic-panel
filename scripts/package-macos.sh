@@ -79,11 +79,20 @@ fi
 echo "==> 生成 DMG"
 "$JPACKAGE" --type dmg "${COMMON[@]}"
 
-DMG="$(ls "$DIST"/elastic-panel-*.dmg 2>/dev/null | head -n 1 || true)"
-if [[ -z "$DMG" ]]; then
+RAW_DMG="$(ls "$DIST"/elastic-panel-*.dmg 2>/dev/null | head -n 1 || true)"
+if [[ -z "$RAW_DMG" ]]; then
   echo "未找到生成的 DMG 文件" >&2
   exit 1
 fi
+
+ARCH="$(uname -m)"
+case "$ARCH" in
+  arm64) ARCH_LABEL=arm64 ;;
+  x86_64) ARCH_LABEL=x64 ;;
+  *) ARCH_LABEL="$ARCH" ;;
+esac
+DMG="$DIST/elastic-panel-$VERSION-macos-$ARCH_LABEL.dmg"
+mv "$RAW_DMG" "$DMG"
 
 if [[ -n "${MACOS_NOTARY_APPLE_ID:-}" && -n "${MACOS_NOTARY_PASSWORD:-}" && -n "${MACOS_NOTARY_TEAM_ID:-}" ]]; then
   echo "==> 提交 Apple 公证"
