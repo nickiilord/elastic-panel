@@ -195,6 +195,7 @@ jobs:
         run: |
           cd release-assets
           gh release create "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
             --title "elastic-panel ${GITHUB_REF_NAME}" \
             --generate-notes \
             ./*
