@@ -45,7 +45,7 @@ Get-ChildItem (Join-Path $root 'target\lib') -Filter '*.jar' |
     Where-Object { $_.Name -notmatch '^javafx-' } |
     Copy-Item -Destination $stage
 
-$modules = 'javafx.controls,java.sql,java.sql.rowset,java.net.http,java.naming,java.management,java.instrument,java.compiler,java.scripting,jdk.net,jdk.jfr'
+$modules = 'javafx.controls,java.sql,java.net.http'
 $upgradeUuid = '050dd660-c803-4873-8511-e07862154299'
 $common = @(
     '--name', 'elastic-panel',
@@ -62,9 +62,12 @@ $common = @(
     '--description', 'Elasticsearch desktop client',
     '--copyright', 'Copyright (c) 2026 elastic-panel'
 )
+$appImageArgs = $common + @(
+    '--jlink-options', '--strip-native-commands --strip-debug --no-man-pages --no-header-files --compress zip-6'
+)
 
 Write-Host '==> Building portable app-image'
-& $jpackage --type app-image @common
+& $jpackage --type app-image @appImageArgs
 if ($LASTEXITCODE -ne 0) {
     throw 'app-image build failed'
 }

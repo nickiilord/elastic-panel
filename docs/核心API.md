@@ -271,11 +271,11 @@ a,,b / ../secret / a/b    -> IllegalArgumentException
 
 无参构造器 `public EsClient()`。客户端没有共享可变状态，每次请求按数据源配置新建并关闭一个 `java.net.http.HttpClient`，可在多个后台线程中同时调用。
 
-公开常量：`DEFAULT_TIMEOUT_SECONDS = 15`、`REQUEST_TIMEOUT_MULTIPLIER = 2`、`USER_AGENT = AppVersion.USER_AGENT`。`AppVersion` 从 Maven resource filtering 生成的 `version.properties` 读取版本号，当前 `USER_AGENT` 解析为 `elastic-panel/0.1.0`。
+公开常量：`DEFAULT_TIMEOUT_SECONDS = 15`、`REQUEST_TIMEOUT_MULTIPLIER = 2`、`USER_AGENT = AppVersion.USER_AGENT`。`AppVersion` 从 Maven resource filtering 生成的 `version.properties` 读取版本号，当前 `USER_AGENT` 解析为 `elastic-panel/0.2.0`。
 
 #### 请求头与认证
 
-- 默认请求头：`Accept: application/json`、`User-Agent: elastic-panel/0.1.0`（来自 `AppVersion.USER_AGENT`）。
+- 默认请求头：`Accept: application/json`、`User-Agent: elastic-panel/0.2.0`（来自 `AppVersion.USER_AGENT`）。
 - 有请求体时添加 `Content-Type: application/json`。判断标准是请求体非 `null` 且非空白。
 - 认证头：
   - `NONE`：不添加 `Authorization`。

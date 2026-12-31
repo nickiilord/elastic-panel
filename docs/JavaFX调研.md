@@ -107,7 +107,7 @@ Maven 中央库链接：
 
 ### 5.1 当前 pom.xml 的关键配置
 
-本次检查时，`pom.xml` 的坐标为 `com.elasticpanel:elastic-panel:0.1.0`，打包类型为 `jar`。关键属性如下：
+本次检查时，`pom.xml` 的坐标为 `com.elasticpanel:elastic-panel:0.2.0`，打包类型为 `jar`。关键属性如下：
 
 | 属性 | 值 | 作用 |
 | --- | --- | --- |
@@ -162,7 +162,7 @@ $env:JAVA_HOME = Join-Path $project '.tools\jdk\jdk-27.0.1.1+4'
 & (Join-Path $project '.tools\apache-maven-3.9.16\bin\mvn.cmd') clean package
 ```
 
-`clean package` 会执行编译、测试、jar 打包，并在 `package` 阶段把运行时依赖复制到 `target/lib`。生成的 `target/elastic-panel-0.1.0.jar` 不是包含全部依赖的 fat jar，运行时还需要 `target/lib` 中的依赖。本次调研同样没有实际执行打包命令。
+`clean package` 会执行编译、测试、jar 打包，并在 `package` 阶段把运行时依赖复制到 `target/lib`。生成的 `target/elastic-panel-0.2.0.jar` 不是包含全部依赖的 fat jar，运行时还需要 `target/lib` 中的依赖。本次调研同样没有实际执行打包命令。
 
 ### 5.3 classpath 与 module path 的差异
 
@@ -189,7 +189,7 @@ $fxModulePath = @(
 ) -join ';'
 
 $appClassPath = @(
-    'target\elastic-panel-0.1.0.jar',
+    'target\elastic-panel-0.2.0.jar',
     'target\lib\jackson-databind-3.3.1.jar',
     'target\lib\jackson-core-3.3.1.jar',
     'target\lib\jackson-annotations-2.23.jar',

@@ -86,7 +86,7 @@ class EsClientTest {
         assertEquals(1, requests.size());
         assertEquals("GET", requests.get(0).method());
         assertEquals("/", requests.get(0).uri());
-        assertEquals("elastic-panel/0.1.0", requests.get(0).header("User-Agent"));
+        assertEquals("elastic-panel/0.2.0", requests.get(0).header("User-Agent"));
         assertEquals("application/json", requests.get(0).header("Accept"));
         assertEquals("", requests.get(0).body());
         assertNull(requests.get(0).header("Authorization"));
@@ -454,7 +454,7 @@ class EsClientTest {
         assertEquals("/logs-2025/_search", req.uri());
         assertEquals("application/json", req.header("Content-Type"));
         assertEquals("application/json", req.header("Accept"));
-        assertEquals("elastic-panel/0.1.0", req.header("User-Agent"));
+        assertEquals("elastic-panel/0.2.0", req.header("User-Agent"));
         JsonNode sent = JsonUtil.parse(req.body());
         assertEquals(20, sent.get("from").asInt());
         assertEquals(20, sent.get("size").asInt());

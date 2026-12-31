@@ -42,7 +42,7 @@ mkdir -p "$STAGE" "$DIST"
 cp "$ROOT/target/elastic-panel-$VERSION.jar" "$STAGE/"
 find "$ROOT/target/lib" -name '*.jar' ! -name 'javafx-*' -exec cp {} "$STAGE/" \;
 
-MODULES="javafx.controls,java.sql,java.sql.rowset,java.net.http,java.naming,java.management,java.instrument,java.compiler,java.scripting,jdk.net,jdk.jfr"
+MODULES="javafx.controls,java.sql,java.net.http"
 COMMON=(
   --name elastic-panel
   --app-version "$VERSION"
@@ -61,7 +61,6 @@ COMMON=(
   --mac-package-name elastic-panel
   --mac-app-category public.app-category.developer-tools
 )
-
 if [[ -n "${MACOS_SIGN_IDENTITY:-}" ]]; then
   echo "==> 使用 Developer ID 签名"
   COMMON+=(--mac-sign --mac-signing-key-user-name "$MACOS_SIGN_IDENTITY")
@@ -76,6 +75,10 @@ else
   echo "未配置 MACOS_SIGN_IDENTITY，将生成未签名 DMG；Gatekeeper 会拦截未签名应用。"
 fi
 
+APP_IMAGE_ARGS=("${COMMON[@]}" --jlink-options "--strip-native-commands --strip-debug --no-man-pages --no-header-files --compress zip-6")
+
+echo "==> 生成便携版 app-image（zip-6）"
+"$JPACKAGE" --type app-image "${APP_IMAGE_ARGS[@]}"
 echo "==> 生成 DMG"
 "$JPACKAGE" --type dmg "${COMMON[@]}"
 
