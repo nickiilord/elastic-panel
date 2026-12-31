@@ -43,7 +43,7 @@ cp "$ROOT/target/elastic-panel-$VERSION.jar" "$STAGE/"
 find "$ROOT/target/lib" -name '*.jar' ! -name 'javafx-*' -exec cp {} "$STAGE/" \;
 
 MODULES="javafx.controls,java.sql,java.net.http"
-COMMON=(
+BASE=(
   --name elastic-panel
   --app-version "$VERSION"
   --dest "$DIST"
@@ -57,11 +57,13 @@ COMMON=(
   --vendor elastic-panel
   --description "Elasticsearch desktop client"
   --copyright "Copyright (c) 2026 elastic-panel"
+)
+COMMON=("${BASE[@]}"
   --linux-package-name elastic-panel
   --linux-menu-group "Development"
   --linux-shortcut
 )
-APP_IMAGE_ARGS=("${COMMON[@]}" --jlink-options "--strip-native-commands --strip-debug --no-man-pages --no-header-files --compress zip-6")
+APP_IMAGE_ARGS=("${BASE[@]}" --jlink-options "--strip-native-commands --strip-debug --no-man-pages --no-header-files --compress zip-6")
 
 DEB_DEPS="${LINUX_DEB_DEPS:-libgtk-3-0,libx11-6,libxext6,libxrender1,libxtst6,libxi6,libxxf86vm1,libfreetype6}"
 RPM_DEPS="${LINUX_RPM_DEPS:-gtk3,libX11,libXext,libXrender,libXtst,libXi,libXxf86vm,freetype}"
