@@ -129,7 +129,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 & 'E:\vibe-coding\elastic-panel\.tools\apache-maven-3.9.16\bin\mvn.cmd' -B -ntp clean package
 ```
 
-打包产物在 `target/` 下：`elastic-panel-0.2.0.jar` 与 `target/lib/` 运行时依赖。当前版本仍可用 `mvn javafx:run` 启动；Windows `app-image` 已在本机验证，其他平台的安装包由 GitHub Actions 在对应系统上构建。
+打包产物在 `target/` 下：`elastic-panel-0.2.1.jar` 与 `target/lib/` 运行时依赖。当前版本仍可用 `mvn javafx:run` 启动；Windows `app-image` 已在本机验证，其他平台的安装包由 GitHub Actions 在对应系统上构建。
 
 ## 打包与发布
 
@@ -157,9 +157,9 @@ bash scripts/package-linux.sh
 
 输出位于 `dist/`：
 
-- Windows：`elastic-panel/` 便携版（zip-6）、`elastic-panel-0.2.0.exe`、`elastic-panel-0.2.0.msi`。
-- macOS：`elastic-panel.app` 便携版（zip-6）、`elastic-panel-0.2.0-macos-arm64.dmg`、`elastic-panel-0.2.0-macos-x64.dmg`。
-- Linux：`elastic-panel/` 便携版（zip-6）、`elastic-panel_0.2.0_amd64.deb`、`elastic-panel-0.2.0-1.x86_64.rpm`。
+- Windows：`elastic-panel/` 便携版（zip-6）、`elastic-panel-0.2.1.exe`、`elastic-panel-0.2.1.msi`。
+- macOS：`elastic-panel.app` 便携版（zip-6）、`elastic-panel-0.2.1-macos-arm64.dmg`、`elastic-panel-0.2.1-macos-x64.dmg`。
+- Linux：`elastic-panel/` 便携版（zip-6）、`elastic-panel_0.2.1_amd64.deb`、`elastic-panel-0.2.1-1.x86_64.rpm`。
 
 打包脚本会先执行 `mvn clean package`，再把主 jar 和非 JavaFX 依赖复制到 `target/package-input`，JavaFX 模块通过 `--module-path target/lib` 和 `--add-modules` 链接进运行时。当前使用最小模块集；便携版 app-image 通过 jlink 的 `--compress zip-6` 压缩运行时，EXE/MSI/DMG/DEB/RPM 安装包不预压缩运行时，避免安装包二次压缩效率下降：
 

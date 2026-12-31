@@ -110,7 +110,11 @@ public class App extends Application {
         stage.getIcons().add(new Image(Objects.requireNonNull(
                 App.class.getResource("/com/elasticpanel/ui/app-icon.png")).toExternalForm()));
         stage.centerOnScreen();
+        // 关闭请求发出后立即拒绝唤起，避免第二个实例误以为窗口还能显示。
+        stage.setOnCloseRequest(_ -> SingleInstance.clearActivation());
         stage.show();
+        // 第二个进程再次启动时，由当前实例把窗口带到前台。
+        SingleInstance.onActivate(() -> activateWindow(stage));
 
         showPage(Page.DATASOURCES);
         if (loadError != null) {
@@ -118,8 +122,25 @@ public class App extends Application {
         }
     }
 
+    /**
+     * 唤起已存在的主窗口：取消最小化、显示并置于前台。
+     */
+    private static void activateWindow(Stage stage) {
+        // 窗口已关闭时忽略请求，避免退出过程中重新显示窗口。
+        if (!stage.isShowing()) {
+            return;
+        }
+        if (stage.isIconified()) {
+            stage.setIconified(false);
+        }
+        stage.show();
+        stage.toFront();
+        stage.requestFocus();
+    }
+
     @Override
     public void stop() {
+        SingleInstance.clearActivation();
         if (context != null) {
             context.close();
         }
@@ -299,6 +320,7 @@ public class App extends Application {
     }
 
     public static void main(String[] args) {
-        launch(args);
+        // 直接运行 App.main 也走与 Launcher 相同的单实例检查。
+        Launcher.main(args);
     }
 }
